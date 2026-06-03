@@ -1,0 +1,127 @@
+---
+name: procedure-doc
+description: playwright-cli でブラウザを操作・スクリーンショットを取得しながら、操作手順書を作成する。Markdown で手順を記載し、pandoc で docx ファイルに変換する。
+---
+
+操作手順書を作成してください。実際にブラウザで対象システムを操作し、各ステップのスクリーンショットを取得しながら、正確な手順とパラメーターを記載すること。
+
+## 前提ツールのインストール
+
+```bash
+# playwright-cli（ブラウザ操作）
+npm install -g @playwright/cli@latest
+
+# pandoc（Markdown → docx 変換）
+# https://pandoc.org/installing.html からOS に合った方法でインストール
+```
+
+詳しくは: https://github.com/microsoft/playwright-cli
+
+## 全体フロー
+
+1. **ブラウザを開く** — `playwright-cli open <URL> --headed` で対象の URL を開く
+2. **ユーザーによるログイン（必要な場合）** — ログインはユーザーが代わりに行う。ログイン完了をユーザーに確認してから次に進む
+3. **手順の実地検証とスクリーンショット取得** — 必要な手順を実際に操作し、各ステップでスクリーンショットを取得する
+4. **Markdown で手順を記載** — すべてのスクリーンショット取得後、手順を Markdown にまとめる
+5. **docx へ変換** — `pandoc` コマンドで Markdown から docx ファイルを生成する
+6. **クリーンアップ** — ブラウザを閉じ、一時ファイルを削除する
+
+## playwright-cli の基本操作
+
+### ブラウザの起動
+
+```bash
+# headed（ユーザーが画面を見て操作もできる）
+playwright-cli open <URL> --headed
+```
+
+### ページ操作
+
+```bash
+playwright-cli goto <URL>              # ページ遷移
+playwright-cli snapshot                # 現在の画面構造を取得（refを確認）
+playwright-cli click <ref>             # 要素をクリック
+playwright-cli fill <ref> "value"      # テキスト入力（既存値を置換）
+playwright-cli select <ref> "value"    # ドロップダウン選択
+playwright-cli screenshot --filename=<path>  # スクリーンショット保存
+```
+
+### 操作の流れ
+
+1. `snapshot` で画面構造を取得し、操作対象の `ref` を特定する
+2. `click`/`fill`/`select` で操作する
+3. 操作後に再度 `snapshot` で結果を確認する
+4. 必要なタイミングで `screenshot` を撮る
+
+### ref によるターゲティング
+
+スナップショットに含まれる `[ref=eXX]` を使って要素を指定する。CSSセレクターやPlaywrightロケーターも使える。
+
+```bash
+playwright-cli click e599              # ref指定
+playwright-cli click "#submit-button"  # CSSセレクター
+playwright-cli click "getByRole('button', { name: 'Submit' })"  # ロケーター
+```
+
+## 各ステップの詳細
+
+### 1. ブラウザを開く
+
+```bash
+playwright-cli open <URL> --headed
+```
+
+### 2. ユーザーによるログイン
+
+ログイン操作は自分では行わない。ユーザーにログインを依頼し、完了の合図を待ってから次へ進むこと。headed モードなのでユーザーはブラウザ上で直接操作できる。
+
+### 3. 手順の実地検証とスクリーンショット取得
+
+- `snapshot` で画面構造を確認し、`click`/`fill` で操作する
+- **各ステップごとに** `screenshot --filename=<path>` でスクリーンショットを取得する
+- スクリーンショットは手順書と同じディレクトリ内の `images/` に、ステップ順がわかるファイル名で保存する（例: `images/01-xxx.png`）
+- 破壊的な操作（削除・本番環境変更など）を伴う検証は、実行前にユーザーへ確認する
+
+### 4. Markdown で手順を記載
+
+すべてのスクリーンショット取得が完了してから記載に着手する。
+
+- 番号付きの手順として、操作内容・入力するパラメーター・期待される結果を記載する
+- 各ステップに対応するスクリーンショットを `![説明](images/01-xxx.png)` で埋め込む
+- 前提条件（必要な権限・ロール・事前準備）を冒頭に記載する
+
+### 5. docx へ変換
+
+```bash
+pandoc 手順書.md -o 手順書.docx --reference-doc=$HOME/.kiro/skills/procedure-doc/reference.docx
+```
+
+- 画像の相対パスを解決するため、Markdown ファイルのあるディレクトリで実行すること
+
+### 6. クリーンアップ
+
+```bash
+# ブラウザを閉じる
+playwright-cli close
+
+# 一時ファイルを削除（スナップショットYAML・コンソールログ）
+rm -rf .playwright-cli/
+```
+
+## 参照テンプレート（reference.docx）のスタイル
+
+同梱の `reference.docx` は以下のカスタムスタイルを含む:
+
+| 要素 | スタイル |
+|------|---------|
+| 表 | 全セル黒枠線、ヘッダー行は太字＋青背景 |
+| 引用（`>`） | 左に青ボーダー、薄グレー背景、上下余白あり |
+| インラインコード | Consolas、グレー背景＋薄ボーダー、左右パディングあり |
+| 画像キャプション | 非表示（ALTテキストが露出しない） |
+
+## 注意事項
+
+- ログインはユーザーが行う。認証情報を自分で入力しようとしないこと
+- スクリーンショットは「すべて取り終えてから」Markdown 記載に進む
+- スクリーンショットに認証情報・アカウント ID・トークンなどの機微情報が写り込んでいないか確認する
+- `.playwright-cli/` ディレクトリは `.gitignore` に追加すること
