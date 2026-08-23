@@ -93,10 +93,13 @@ playwright-cli open <URL> --headed
 ### 5. docx へ変換
 
 ```bash
-pandoc 手順書.md -o 手順書.docx --reference-doc=$HOME/.kiro/skills/procedure-doc/reference.docx
+pandoc 手順書.md -f markdown-implicit_figures \
+  -o 手順書.docx --reference-doc=<このスキルのディレクトリ>/reference.docx
 ```
 
+- `--reference-doc` には、このスキル自身のディレクトリに同梱されている `reference.docx` を指定する。配置場所はエージェントによって異なるため、実際のパスに置き換えること（例: `~/.kiro/skills/procedure-doc/reference.docx`、`.claude/skills/procedure-doc/reference.docx`）
 - 画像の相対パスを解決するため、Markdown ファイルのあるディレクトリで実行すること
+- `-f markdown-implicit_figures` は必須。これを外すと `![説明](...)` の説明文（ALT テキスト）が画像の下にキャプション段落として出力され、Google ドキュメントで見えてしまう
 
 ### 6. クリーンアップ
 
@@ -107,17 +110,6 @@ playwright-cli close
 # 一時ファイルを削除（スナップショットYAML・コンソールログ）
 rm -rf .playwright-cli/
 ```
-
-## 参照テンプレート（reference.docx）のスタイル
-
-同梱の `reference.docx` は以下のカスタムスタイルを含む:
-
-| 要素 | スタイル |
-|------|---------|
-| 表 | 全セル黒枠線、ヘッダー行は太字＋青背景 |
-| 引用（`>`） | 左に青ボーダー、薄グレー背景、上下余白あり |
-| インラインコード | Consolas、グレー背景＋薄ボーダー、左右パディングあり |
-| 画像キャプション | 非表示（ALTテキストが露出しない） |
 
 ## 注意事項
 
@@ -131,3 +123,7 @@ rm -rf .playwright-cli/
 - スクリーンショットは「すべて取り終えてから」Markdown 記載に進む
 - スクリーンショットに認証情報・アカウント ID・トークンなどの機微情報が写り込んでいないか確認する
 - `.playwright-cli/` ディレクトリは `.gitignore` に追加すること
+- `--toc` は使わないこと
+  - pandoc が生成する docx の目次は「更新されていないフィールド」なので、Word で F9 を押すまで、また Google ドキュメントでは常に空欄で表示される。目次が必要なら Markdown に手書きするか、変換後に Word 側で目次を挿入する
+- スクリーンショットが縦に長くページをまたげない場合、余白が大きく空くことがある
+  - 気になる場合は `![説明](images/01-xxx.png){width=85%}` のように幅を指定して縮める
